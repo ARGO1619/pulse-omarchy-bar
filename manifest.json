@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.argo1619.pulse",
+  "name": "PULSE OMARCHY BAR",
+  "version": "1.0.0",
+  "author": "ARGO1619",
+  "description": "Customizable Omarchy bar with a dynamic island, live activities and theme-aware animations",
+  "kinds": [
+    "bar"
+  ],
+  "entryPoints": {
+    "bar": "Bar.qml"
+  }
+}

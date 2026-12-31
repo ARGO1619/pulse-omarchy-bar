@@ -1,0 +1,122 @@
+--- Service.qml
++++ Service.qml
+@@ -11,6 +11,7 @@
+ import Quickshell.Hyprland
+ import Quickshell.Services.Notifications
+ import qs.Commons
++import qs.Commons as Commons
+ 
+ import "Store.js" as Store
+ import "Security.js" as Security
+@@ -27,6 +28,31 @@
+   // ------------------------------------------------------------- displays
+   //
+   // A new deck lands on the focused output and stays there until it empties.
++  // The native deck always remains available when the island is absent.
++  Loader {
++    id: pulseLink
++    source: Qt.resolvedUrl("../io.github.argo1619.pulse/NotificationLink.qml")
++    onLoaded: item.source=service
++  }
++  property bool nativeDetails: false
++  readonly property string pulseKey: { const serial=refsRevision; return newestLive() }
++  readonly property bool inPulse: !!pulseLink.item && pulseLink.item.ready &&
++      !nativeDetails && !keyboardMode && !fullscreenOn(targetDisplayName) && toasts.count>0
++  readonly property var notice: {
++    const rev=refsRevision
++    if(!inPulse) return null
++    const idx=rowIndexFor(pulseKey)
++    if(idx<0) return null
++    const row=toasts.get(idx)
++    const hidden=Store.redacted(row)
++    const value=refs[pulseKey]?.hints?.value
++    return {key:pulseKey,screen:targetDisplayName,count:toasts.count,
++      title:hidden ? I18n.t("notifications.redactedSummary") : String(row.summary || row.app || "").slice(0,200),
++      detail:hidden ? "" : String(row.bodyLine || row.body || row.app || "").replace(/[\r\n\t]+/g," ").slice(0,350),
++      progress:typeof value==="number" && value>=0 && value<=100 ? value/100 : -1}
++  }
++  onPulseKeyChanged: if(!pulseKey) nativeDetails=false
++  function showDetails() { nativeDetails=true }
+   property string deckDisplayName: ""
+   readonly property var displayNames: Quickshell.screens.map(function(screen) { return screen.name })
+   readonly property string focusedDisplayName: {
+@@ -1528,6 +1554,7 @@
+   readonly property int replayCount: 6
+ 
+   function replayHistory() {
++    nativeDetails=true
+     var rows = currentHistory().slice(0, replayCount)
+     // Replaying nothing at all looks like a dead keybinding, so say so.
+     if (rows.length === 0) showPlaceholder(I18n.t("notifications.noneRecent"))
+@@ -1680,7 +1707,7 @@
+       anchors { top: true; bottom: true; right: true }
+       implicitWidth: clipper.width + Style.space(10)
+ 
+-      mask: Region { item: surface.showingNotifications ? deck : null }
++      mask: Region { item: surface.showingNotifications && !service.inPulse ? deck : null }
+ 
+       Item {
+         focus: surface.takesKeyboard
+@@ -1691,6 +1718,8 @@
+ 
+       Item {
+         id: clipper
++        opacity: service.inPulse ? 0 : 1
++        enabled: !service.inPulse
+         visible: surface.showingNotifications
+         anchors.right: parent.right
+         anchors.top: parent.top
+@@ -1789,6 +1818,22 @@
+               required property var model
+               row: model
+               scene: service
++              readonly property real percentDone: {
++                const rev=service.refsRevision
++                const hint=service.refs[model.key]?.hints?.value
++                return typeof hint==="number" && hint>=0 && hint<=100 ? hint : -1
++              }
++              Rectangle {
++                visible: toastCard.percentDone>=0
++                x: 12; y: parent.height-7
++                width: Math.max(0,parent.width-24); height: 3; radius: 1.5
++                color: Util.alpha(Commons.Color.accent,.18); z: 12
++                Rectangle {
++                  height: parent.height; radius: 1.5; color: Commons.Color.accent
++                  width: parent.width*Math.max(0,toastCard.percentDone)/100
++                  Behavior on width { NumberAnimation { duration: Style.duration(170); easing.type: Easing.OutCubic } }
++                }
++              }
+               // Positioned explicitly rather than anchored right: Toast mirrors
+               // its own subtree in RTL locales, which would flip anchors.right.
+               x: deck.width - width
+@@ -1819,21 +1864,24 @@
+               drawnHeight: service.at(model.key, "height")
+               // A hidden output collapses child visibility; its measurements
+               // must not overwrite the visible deck's sizes.
+-              onTargetWidthChanged: if (surface.showingNotifications) service.noteSize(model.key, targetWidth, targetHeight)
+-              onTargetHeightChanged: if (surface.showingNotifications) service.noteSize(model.key, targetWidth, targetHeight)
+-              Component.onCompleted: if (surface.showingNotifications) service.noteSize(model.key, targetWidth, targetHeight)
++              function reportDimensions() {
++                if(surface && surface.showingNotifications && model && service.rowIndexFor(model.key)>=0)
++                  service.noteSize(model.key,targetWidth,targetHeight)
++              }
++              onTargetWidthChanged: Qt.callLater(reportDimensions)
++              onTargetHeightChanged: Qt.callLater(reportDimensions)
++              Component.onCompleted: Qt.callLater(reportDimensions)
+ 
+               // Re-report this display's clamped size when the deck moves here
+               // (e.g. after unplugging a wider display).
+               Connections {
+                 target: surface
+                 function onShowingNotificationsChanged() {
+-                  if (surface.showingNotifications)
+-                    service.noteSize(toastCard.model.key, toastCard.targetWidth, toastCard.targetHeight)
++                  if (surface.showingNotifications) Qt.callLater(toastCard.reportDimensions)
+                 }
+               }
+ 
+-              onExpired: service.closeToast(model.key, "expired")
++              onExpired: if (surface.showingNotifications) service.closeToast(model.key, "expired", service.inPulse)
+               onActivated: { service.stopKeyboard(); service.activate(model.key) }
+               onDismissed: { service.stopKeyboard(); service.closeToast(model.key, "dismissed") }
+             }
