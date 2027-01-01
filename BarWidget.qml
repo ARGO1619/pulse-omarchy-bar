@@ -338,7 +338,7 @@ Panel {
         Button {
           required property string modelData
           required property int index
-          width: (row.width-(parent.columns-1)*root.gap)/parent.columns
+          width: (row.width-(parent.columns-1)*root.gap)*(row.option==="tab" ? [42,65,66,74,76,45,46][index]/414 : 1/parent.columns)
           height: Style.space(["flare","exitFlare","aura","highlight","order"].includes(row.option) ? 25 : root.page===1 && row.option!=="tab" ? 26 : 30)
           horizontalPadding: Style.space(2)
           verticalPadding: Style.space(2)
@@ -399,7 +399,13 @@ Panel {
         }
         Spectrum { width: Style.space(122); height: Style.space(19); visible: root.mode!==0 && root.opened }
       }
-      Choices { title: ""; option: "tab"; labels: [pulseStrings.t("pulse.042"),pulseStrings.t("pulse.176"),pulseStrings.t("pulse.185"),pulseStrings.t("pulse.301"),pulseStrings.t("pulse.211"),"Live"]; values: [0,3,1,4,2,5] }
+      Choices { title: ""; option: "tab"; labels: [pulseStrings.t("pulse.042"),pulseStrings.t("pulse.176"),pulseStrings.t("pulse.185"),pulseStrings.t("pulse.301"),pulseStrings.t("pulse.211"),"Live",pulseStrings.t("dock.tab")]; values: [0,3,1,4,2,5,6] }
+      Loader {
+        width:parent.width
+        visible:active
+        active:root.opened && root.page===6
+        source:Qt.resolvedUrl("dock/PulseDockPanel.qml")
+      }
       Column {
         visible: root.page===5 && !!root.effects
         width: parent.width
@@ -951,6 +957,7 @@ Panel {
       Text {
         width: parent.width
         wrapMode: Text.Wrap
+        visible: root.page!==6
         text: !root.effects ? pulseStrings.t("pulse.049") : root.effects.problem ||
           (root.page===5 ? (root.effects.quiet ? pulseStrings.t("pulse.234") : root.stereo && root.effects.pin!==1 ? pulseStrings.t("pulse.124") : pulseStrings.t("pulse.069")) : root.page===4 ? (root.effectTab===4 ? pulseStrings.t("pulse.209") : root.effects.design===3 ? (root.effects.pin ? pulseStrings.t("pulse.070") : root.effectTab===2 && root.lightTab===2 ? pulseStrings.t("pulse.202") : pulseStrings.t("pulse.150")) : pulseStrings.t("pulse.072")) : root.page===2 ? (root.inMix ? pulseStrings.t("pulse.138") : root.inGallery ? pulseStrings.t("pulse.056") : pulseStrings.t("pulse.130")) : root.page===1 ? (root.effects.design===3 ? (root.effects.pin ? pulseStrings.t("pulse.186") : pulseStrings.t("pulse.148")) : root.custom ? pulseStrings.t("pulse.159") : pulseStrings.t("pulse.298")) :
           root.mode===0 ? pulseStrings.t("pulse.045") :

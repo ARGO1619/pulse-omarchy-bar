@@ -60,3 +60,13 @@ To switch back to another custom bar, use `omarchy bar use YOUR_PREVIOUS_BAR_ID`
 Validate from the repository root with `omarchy plugin validate .`. The Qt shader sources and compiled shaders ship together. To rebuild with the local Qt version, install qt6-shadertools, run `bash build-shaders.sh` and restart the shell.
 
 Based on the [Omarchy](https://github.com/basecamp/omarchy) bar and layout model. Independent community project by ARGO1619. See [LICENSE](LICENSE) for attribution.
+
+## Optional bottom dock
+
+The **Dock** tab includes an interactive preview. To apply its settings to the stock dock, install the `patch` package and run the command below. The installer checks the DockWindow.qml version and stops if you already have a dock clone.
+
+```bash
+bash ~/.config/omarchy/plugins/io.github.argo1619.pulse/install-dock.sh
+```
+
+This creates and enables a user clone of omarchy.dock and restarts the shell. In **Dock → Previews**, choose the transition, speed and hover delay. Hover over a running app, click a thumbnail to switch windows or use its close button. Preferences live in `~/.config/omarchy/pulse-dock.json`. Restore the stock dock with `omarchy plugin disable "$(id -un).dock"`.

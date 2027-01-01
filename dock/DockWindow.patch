@@ -1,0 +1,281 @@
+--- DockWindow.qml
++++ DockWindow.qml
+@@ -17,0 +18,5 @@
++  PulsePrefs { id: dockPrefs }
++  readonly property int styleMode: window.tucked && dockPrefs.options.exit ? dockPrefs.options.exit : dockPrefs.options.entry
++  readonly property real pulseReveal: Math.max(0,Math.min(1,1-body.tuck/(window.slotSize+window.gap)))
++  readonly property real pulseCursor: bodyHover.hovered && !window.dragging && !window.hoverStale ?
++      (window.vertical ? bodyHover.point.position.y : bodyHover.point.position.x)/window.slotSize-.5 : -10
+@@ -80,2 +85,3 @@
+-  readonly property int gap: Style.spacing.xs
+-  readonly property int iconSize: Math.round(36 * Style.fontScale)
++  readonly property real dockScale: 1.0
++  readonly property int gap: Math.round(Style.spacing.xs * dockScale)
++  readonly property int iconSize: Math.round(36 * Style.fontScale * dockScale)
+@@ -84 +90 @@
+-  readonly property int iconInset: Style.spacing.md
++  readonly property int iconInset: Math.round(Style.spacing.md * dockScale)
+@@ -353,0 +360 @@
++    Region { item: peek.visible ? peek : null }
+@@ -365 +372 @@
+-      if (!bodyHover.hovered && !edgeHover.hovered && !window.menuOpen && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
++      if (!peek.visible && !bodyHover.hovered && !edgeHover.hovered && !window.menuOpen && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
+@@ -439,3 +446,11 @@
+-    visible: on && window.present && body.tuck < window.slotSize + window.gap
+-    opacity: body.opacity
+-    color: Util.alpha(Commons.Color.background, 0.35)
++    readonly property real spread: Style.reduceMotion ? 1 : .15+.85*window.pulseReveal
++    transform: Scale {
++      origin.x:shelf.width/2;origin.y:shelf.height/2
++      xScale:window.vertical ? 1 : shelf.spread
++      yScale:window.vertical ? shelf.spread : 1
++    }
++    border.width:dockPrefs.options.glass===2?1:0
++    border.color:Util.alpha(Commons.Color.accent,.38)
++    visible: (on || dockPrefs.options.glass!==0) && window.present && body.tuck < window.slotSize + window.gap
++    opacity: body.opacity*window.pulseReveal
++    color: Util.alpha(Commons.Color.background, [0.35,.84,.94][dockPrefs.options.glass])
+@@ -483 +498 @@
+-      if (window.present && tuckWorkspace === window.workspaceId) {
++      if (window.styleMode!==0 && !Style.reduceMotion && window.present && tuckWorkspace === window.workspaceId) {
+@@ -520,2 +535,2 @@
+-      duration: Style.duration(tuckMotion.to > 0 ? 156 : 180)
+-      easing.type: Easing.OutCubic
++      duration: Style.duration((tuckMotion.to > 0 ? 285 : 425)*dockPrefs.pace)
++      easing.type: tuckMotion.to>0 ? Easing.InOutSine : Easing.OutQuad
+@@ -658 +673 @@
+-    Item {
++    PulseTile {
+@@ -663,4 +678,10 @@
+-      scale: appsSlot.hovered ? 1.15 : 1
+-      transformOrigin: window.popOrigin
+-
+-      Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
++      cellSpan: window.slotSize
++      prefs: dockPrefs
++      edge: window.position
++      ordinal: 0
++      count: appRepeater.count+1
++      hot: appsSlot.hovered
++      down: appsSlot.pressed
++      motionMode:window.styleMode
++      reveal: window.pulseReveal
++      proximity: Math.max(0,1-Math.abs(window.pulseCursor-ordinal)/2)
+@@ -693,0 +715,163 @@
++  property Item peekSlot: null
++  readonly property bool peekAllowed: contentShown && !menuOpen && !dragging && !movingDock
++  onPeekAllowedChanged: if (!peekAllowed) clearPeek()
++  function clearPeek() {
++    peekDelay.stop()
++    peekExit.stop()
++    peekSlot = null
++  }
++  Timer {
++    id: peekDelay
++    property Item candidate: null
++    interval: [150,310,520][dockPrefs.options.peekDelay]
++    onTriggered: {
++      if (window.peekAllowed && candidate && candidate.hovered && !candidate.mouse.pressed &&
++          candidate.modelData && candidate.modelData.windows.length) {
++        peekExit.stop()
++        if(window.peekSlot!==candidate) peek.progress=0
++        window.peekSlot = candidate
++        peek.play(false)
++      }
++    }
++  }
++  Timer {
++    id: peekExit
++    interval: 180
++    onTriggered: {
++      if (!peekHover.hovered && !(window.peekSlot && window.peekSlot.hovered)) {
++        peek.play(true)
++      }
++    }
++  }
++  PulsePeek {
++    id: peek
++    settings:dockPrefs
++    edge:window.position
++    onHidden:{
++      window.peekSlot=null
++      if(window.autohide) hideTimer.restart()
++    }
++    z: 15
++    readonly property var clients: window.peekSlot && window.peekSlot.modelData ? window.peekSlot.modelData.windows : []
++    readonly property int tileW: Math.min(228,window.width-28)
++    readonly property int tileH: Math.min(148,window.popupRoom-24)
++    visible: window.peekAllowed && clients.length > 0
++    width: Math.min(window.width-2*window.gap,16+tileW*(window.vertical ? 1 : clients.length))
++    height: Math.min(window.height-2*window.gap,16+tileH*(window.vertical ? clients.length : 1))
++    x: window.popupX(window.peekSlot,peek)
++    y: window.position === "bottom" ? Math.max(0, window.popupY(window.peekSlot,peek) - 6) : window.popupY(window.peekSlot,peek)
++    color: Commons.Color.popups.background
++    border.color: Commons.Color.popups.border
++    radius: 14
++    HoverHandler {
++      id: peekHover
++      onHoveredChanged: {
++        if (hovered) {peekExit.stop();if(peek.progress<1) peek.play(false)}
++        else peekExit.restart()
++      }
++    }
++    ListView {
++      id: cards
++      anchors.fill: parent
++      anchors.margins: 8
++      orientation: window.vertical ? ListView.Vertical : ListView.Horizontal
++      clip: true
++      boundsBehavior: Flickable.StopAtBounds
++      model: peek.visible ? peek.clients : []
++      delegate: Rectangle {
++        id: thumb
++        required property var modelData
++        width: peek.tileW
++        height: peek.tileH
++        radius: 9
++        color: (hit.containsMouse || closeHit.containsMouse) ? Util.alpha(Commons.Color.bar.text,0.12) : "transparent"
++        Behavior on color {ColorAnimation {duration:Style.duration(140)}}
++        border.width:1
++        border.color:Util.alpha(Commons.Color.accent,hit.containsMouse || closeHit.containsMouse ? .48:0)
++        Behavior on border.color {ColorAnimation {duration:Style.duration(150)}}
++        Text {
++          anchors { left: parent.left; right: parent.right; top: parent.top; margins: 7; rightMargin: 34 }
++          text: thumb.modelData.toplevel ? thumb.modelData.toplevel.title || thumb.modelData.toplevel.appId : ""
++          elide: Text.ElideRight
++          font.pixelSize: 12
++          color: Commons.Color.bar.text
++        }
++        Item {
++          anchors { fill: parent; margins: 7; topMargin: 29 }
++          Image {
++            anchors.centerIn: parent
++            width: 40; height: 40
++            visible: !shot.hasContent
++            source: window.peekSlot && window.peekSlot.modelData ? window.dock.iconFor(window.peekSlot.modelData) : ""
++            fillMode: Image.PreserveAspectFit
++          }
++          ScreencopyView {
++            id: shot
++            anchors.centerIn: parent
++            readonly property real ratio: sourceSize.width > 0 && sourceSize.height > 0 ? sourceSize.width/sourceSize.height : 1.6
++            width: Math.min(parent.width,parent.height*ratio)
++            height: width/ratio
++            captureSource: thumb.modelData.toplevel || null
++            paintCursor: false
++            live: true
++            smooth: true
++          }
++        }
++        MouseArea {
++          id: hit
++          anchors.fill: parent
++          hoverEnabled: true
++          cursorShape: Qt.PointingHandCursor
++          onClicked: {
++            var client = thumb.modelData
++            window.clearPeek()
++            if (client.toplevel) window.dock.bringForward(client)
++          }
++          onWheel: function(event) {
++            var delta = event.angleDelta.y || event.angleDelta.x
++            if (window.vertical) cards.contentY = Math.max(0,Math.min(cards.contentHeight-cards.height,cards.contentY-Math.sign(delta)*peek.tileH))
++            else cards.contentX = Math.max(0,Math.min(cards.contentWidth-cards.width,cards.contentX-Math.sign(delta)*peek.tileW))
++          }
++        }
++        Rectangle {
++          anchors { top: parent.top; right: parent.right; margins: 3 }
++          width: 24
++          height: 24
++          radius: 7
++          z: 2
++          color: closeHit.pressed ? "#a43c45" : closeHit.containsMouse ? "#c74853" : "transparent"
++          Behavior on color { ColorAnimation { duration: Style.duration(90) } }
++          Accessible.role: Accessible.Button
++          Accessible.name: (Commons.I18n.language==="ru" ? "Закрыть окно" : "Close window")
++          function closeOne() {
++            var target = thumb.modelData && thumb.modelData.toplevel
++            if (!target) return
++            if (peek.clients.length === 1) window.clearPeek()
++            target.close()
++          }
++          Accessible.onPressAction: closeOne()
++          Repeater {
++            model: 2
++            delegate: Rectangle {
++              required property int index
++              anchors.centerIn: parent
++              width: 13
++              height: 1.6
++              radius: 0.8
++              rotation: index === 0 ? 45 : -45
++              antialiasing: true
++              color: closeHit.containsMouse ? "white" : Commons.Color.bar.text
++            }
++          }
++          MouseArea {
++            id: closeHit
++            anchors.fill: parent
++            hoverEnabled: true
++            cursorShape: Qt.PointingHandCursor
++            onClicked: parent.closeOne()
++          }
++        }
++      }
++    }
++  }
++
+@@ -695,0 +880,6 @@
++    onHoveredChanged: {
++      if (hovered && window.peekAllowed) {
++        peekDelay.candidate = appSlot
++        peekDelay.restart()
++      } else if (window.peekSlot === appSlot) peekExit.restart()
++    }
+@@ -704 +893,0 @@
+-    property real pulse: 1
+@@ -732,0 +922 @@
++      window.clearPeek()
+@@ -785 +975 @@
+-    AppIcon {
++    PulseTile {
+@@ -790,21 +980,18 @@
+-      source: window.dock && appSlot.modelData ? window.dock.iconFor(appSlot.modelData) : ""
+-      opacity: appSlot.launching ? appSlot.pulse : 1
+-      transform: Translate {
+-        x: window.vertical ? 0 : appSlot.displayedShift
+-        y: window.vertical ? appSlot.displayedShift : 0
+-      }
+-      scale: appSlot.lifted || appSlot.hovered ? 1.15 : 1
+-      transformOrigin: window.popOrigin
+-
+-      Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+-    }
+-
+-    // With animations off it holds still rather than spinning through
+-    // zero-length steps.
+-    SequentialAnimation {
+-      running: appSlot.launching && !Style.reduceMotion
+-      loops: Animation.Infinite
+-      onRunningChanged: if (!running) appSlot.pulse = 1
+-
+-      NumberAnimation { target: appSlot; property: "pulse"; from: 1; to: window.pulseOpacity; duration: Style.duration(500); easing.type: Easing.InOutSine }
+-      NumberAnimation { target: appSlot; property: "pulse"; to: 1; duration: Style.duration(500); easing.type: Easing.InOutSine }
++      cellSpan: window.slotSize
++      prefs: dockPrefs
++      edge: window.position
++      ordinal: appSlot.index+1
++      count: appRepeater.count+1
++      hot: appSlot.hovered
++      down: appSlot.pressed
++      motionMode:window.styleMode
++      reveal: window.pulseReveal
++      proximity: Math.max(0,1-Math.abs(window.pulseCursor-ordinal)/2)
++
++      raised: appSlot.lifted
++      shift: appSlot.displayedShift
++      launching: appSlot.launching
++      AppIcon {
++        anchors.fill: parent
++        source: window.dock && appSlot.modelData ? window.dock.iconFor(appSlot.modelData) : ""
++      }
