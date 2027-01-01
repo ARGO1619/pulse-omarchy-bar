@@ -4,9 +4,11 @@
 
 [Русский](README.ru.md) · [Install](#install) · [Remove](#remove) · [MIT](LICENSE)
 
-![Illustration of the two-row island opening with stereo meters](preview.gif)
+[![PULSE animation preview from the Mix panel](preview.gif)](demo.mp4)
 
-A theme-aware replacement for the Omarchy top bar. Move to the top center of a display to reveal the island. Your workspaces, clock and existing widgets stay within reach. The animation above illustrates the layout. Actual widgets and colors follow your desktop.
+[Watch the widget preview at 60 fps](https://raw.githubusercontent.com/ARGO1619/pulse-omarchy-bar/main/demo.mp4)
+
+A theme-aware replacement for the Omarchy top bar. Move to the top center of a display to reveal the island. Your workspaces, clock and existing widgets stay within reach. The clip shows the live preview from **Profiles → Mix**. Your widgets and colors follow your desktop.
 
 ## Install
 
